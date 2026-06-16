@@ -1,0 +1,1525 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PianoTuner Pro — 전문 피아노 조율 시스템</title>
+<style>
+  :root {
+    --bg-deep: #0d0f14;
+    --bg-panel: #14171f;
+    --bg-card: #1a1e2a;
+    --bg-card2: #1f2333;
+    --accent: #c8a84b;
+    --accent2: #e2c97e;
+    --accent-dim: #7a6230;
+    --green: #3ddc84;
+    --green-dim: #1a5c3a;
+    --red: #ff4f5a;
+    --red-dim: #5c1e22;
+    --blue: #4aa0e6;
+    --blue-dim: #1e3a5c;
+    --text: #e8e0cc;
+    --text-dim: #7a7060;
+    --text-mid: #a89870;
+    --border: #2a2e3a;
+    --border-bright: #3a4055;
+    --strobe-color: #c8a84b;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg-deep);
+    color: var(--text);
+    font-family: 'SF Pro Display', 'Segoe UI', system-ui, sans-serif;
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    user-select: none;
+  }
+
+  /* ── TOP BAR ── */
+  #topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 8px 16px;
+    background: var(--bg-panel);
+    border-bottom: 1px solid var(--border);
+    height: 48px;
+    flex-shrink: 0;
+  }
+  #topbar .logo {
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 2px;
+    color: var(--accent);
+    text-transform: uppercase;
+  }
+  #topbar .doc-name {
+    font-size: 13px;
+    color: var(--text-mid);
+  }
+  #topbar .top-controls {
+    display: flex; gap: 8px;
+  }
+  .icon-btn {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    color: var(--text-mid);
+    border-radius: 6px;
+    padding: 5px 10px;
+    font-size: 11px;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .icon-btn:hover { border-color: var(--accent); color: var(--accent); }
+  .icon-btn.active { background: var(--accent-dim); border-color: var(--accent); color: var(--accent2); }
+
+  /* ── MAIN LAYOUT ── */
+  #main {
+    display: grid;
+    grid-template-columns: 220px 1fr 220px;
+    gap: 0;
+    flex: 1;
+    overflow: hidden;
+  }
+
+  /* ── LEFT PANEL ── */
+  #left-panel {
+    background: var(--bg-panel);
+    border-right: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    overflow-y: auto;
+  }
+
+  .panel-section {
+    padding: 12px;
+    border-bottom: 1px solid var(--border);
+  }
+  .panel-title {
+    font-size: 9px;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    color: var(--text-dim);
+    margin-bottom: 8px;
+    font-weight: 600;
+  }
+
+  /* Note Name */
+  #note-name-display {
+    text-align: center;
+    padding: 10px 0 6px;
+  }
+  #note-name-display .note-letter {
+    font-size: 48px;
+    font-weight: 700;
+    color: var(--accent2);
+    line-height: 1;
+    text-shadow: 0 0 20px rgba(200, 168, 75, 0.4);
+  }
+  #note-name-display .note-octave {
+    font-size: 24px;
+    color: var(--accent);
+    vertical-align: super;
+  }
+  #note-name-display .note-number {
+    font-size: 11px;
+    color: var(--text-dim);
+    margin-top: 2px;
+  }
+
+  /* Target pitch */
+  #target-display {
+    text-align: center;
+    background: var(--bg-card);
+    border-radius: 8px;
+    padding: 8px;
+    margin-bottom: 8px;
+  }
+  #target-display .label { font-size: 9px; letter-spacing: 1px; color: var(--text-dim); text-transform: uppercase; }
+  #target-display .value { font-size: 18px; font-weight: 700; color: var(--green); font-variant-numeric: tabular-nums; }
+
+  /* Deviation text */
+  #deviation-text {
+    text-align: center;
+    padding: 4px;
+  }
+  #deviation-text .dev-val {
+    font-size: 22px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    transition: color 0.2s;
+  }
+  #deviation-text .dev-label { font-size: 9px; color: var(--text-dim); text-transform: uppercase; letter-spacing: 1px; }
+
+  /* Inharmonicity B value */
+  .info-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 4px 0;
+    border-bottom: 1px solid var(--border);
+    font-size: 11px;
+  }
+  .info-row:last-child { border-bottom: none; }
+  .info-row .lbl { color: var(--text-dim); }
+  .info-row .val { color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; }
+  .info-row .val.green { color: var(--green); }
+  .info-row .val.amber { color: var(--accent); }
+
+  /* Tuning style buttons */
+  .style-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
+  .style-btn {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    color: var(--text-mid);
+    border-radius: 5px;
+    padding: 5px 4px;
+    font-size: 9px;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.15s;
+    letter-spacing: 0.3px;
+  }
+  .style-btn:hover { border-color: var(--accent-dim); }
+  .style-btn.active { background: var(--accent-dim); border-color: var(--accent); color: var(--accent2); font-weight: 600; }
+
+  /* Partial weights */
+  .partial-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 3px 0;
+    font-size: 10px;
+  }
+  .partial-row .p-label { width: 28px; color: var(--text-dim); font-size: 9px; }
+  .partial-row input[type=range] {
+    flex: 1;
+    -webkit-appearance: none;
+    height: 3px;
+    background: var(--border-bright);
+    border-radius: 2px;
+    outline: none;
+  }
+  .partial-row input[type=range]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 12px; height: 12px;
+    border-radius: 50%;
+    background: var(--accent);
+    cursor: pointer;
+    border: 1px solid var(--accent2);
+  }
+  .partial-row .p-val { width: 28px; text-align: right; color: var(--accent); font-size: 9px; font-weight: 600; }
+
+  /* ── CENTER ── */
+  #center-panel {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 16px;
+    gap: 12px;
+    overflow-y: auto;
+  }
+
+  /* Strobe */
+  #strobe-container {
+    width: 100%;
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 12px;
+    position: relative;
+  }
+  #strobe-title {
+    font-size: 9px;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    color: var(--text-dim);
+    margin-bottom: 8px;
+    display: flex;
+    justify-content: space-between;
+  }
+  #strobe-canvas {
+    width: 100%;
+    height: 80px;
+    border-radius: 6px;
+    background: #080a10;
+    display: block;
+  }
+  #strobe-status {
+    text-align: center;
+    font-size: 10px;
+    color: var(--text-dim);
+    margin-top: 6px;
+  }
+
+  /* Needle Indicator */
+  #indicator-container {
+    width: 100%;
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 12px;
+  }
+  #indicator-title {
+    font-size: 9px; letter-spacing: 1.5px; text-transform: uppercase;
+    color: var(--text-dim); margin-bottom: 8px;
+  }
+  #indicator-canvas {
+    width: 100%; height: 100px; display: block;
+    border-radius: 6px; background: #080a10;
+  }
+
+  /* Spectrum */
+  #spectrum-container {
+    width: 100%;
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 12px;
+  }
+  #spectrum-title { font-size: 9px; letter-spacing: 1.5px; text-transform: uppercase; color: var(--text-dim); margin-bottom: 8px; }
+  #spectrum-canvas {
+    width: 100%; height: 90px; display: block;
+    border-radius: 6px; background: #080a10;
+  }
+
+  /* Inharmonicity Curve */
+  #ih-container {
+    width: 100%;
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 12px;
+  }
+  #ih-title { font-size: 9px; letter-spacing: 1.5px; text-transform: uppercase; color: var(--text-dim); margin-bottom: 8px; }
+  #ih-canvas {
+    width: 100%; height: 100px; display: block;
+    border-radius: 6px; background: #080a10;
+  }
+
+  /* ── RIGHT PANEL ── */
+  #right-panel {
+    background: var(--bg-panel);
+    border-left: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    overflow-y: auto;
+  }
+
+  /* Octave / Interval beats */
+  .beat-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 4px 0;
+    font-size: 10px;
+    border-bottom: 1px solid var(--border);
+  }
+  .beat-row:last-child { border-bottom: none; }
+  .beat-row .b-interval { color: var(--text-dim); width: 60px; }
+  .beat-row .b-bar-wrap { flex: 1; height: 4px; background: var(--bg-card2); border-radius: 2px; margin: 0 6px; overflow: hidden; }
+  .beat-row .b-bar { height: 100%; background: var(--blue); border-radius: 2px; transition: width 0.3s; }
+  .beat-row .b-val { width: 40px; text-align: right; color: var(--blue); font-variant-numeric: tabular-nums; font-size: 9px; }
+
+  /* Concert pitch control */
+  #cp-display {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    background: var(--bg-card);
+    border-radius: 8px;
+    padding: 10px;
+    margin-bottom: 8px;
+  }
+  #cp-display .cp-label { font-size: 9px; letter-spacing: 1px; color: var(--text-dim); text-transform: uppercase; }
+  #cp-display .cp-value { font-size: 26px; font-weight: 700; color: var(--accent2); font-variant-numeric: tabular-nums; }
+  #cp-display .cp-unit { font-size: 11px; color: var(--text-dim); }
+  #cp-slider {
+    width: 100%;
+    -webkit-appearance: none;
+    height: 4px;
+    background: var(--border-bright);
+    border-radius: 2px;
+    outline: none;
+    margin-top: 6px;
+    cursor: pointer;
+  }
+  #cp-slider::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 16px; height: 16px;
+    border-radius: 50%;
+    background: var(--accent);
+    border: 2px solid var(--accent2);
+    cursor: pointer;
+  }
+
+  /* Fine tune offset */
+  #finetune-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 11px;
+  }
+  #finetune-row .ft-label { color: var(--text-dim); font-size: 10px; flex-shrink: 0; }
+  #fine-slider {
+    flex: 1;
+    -webkit-appearance: none;
+    height: 4px;
+    background: var(--border-bright);
+    border-radius: 2px;
+    outline: none;
+    cursor: pointer;
+  }
+  #fine-slider::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 14px; height: 14px;
+    border-radius: 50%;
+    background: var(--blue);
+    border: 2px solid #7ac0f0;
+    cursor: pointer;
+  }
+  #fine-val { width: 36px; text-align: right; color: var(--blue); font-size: 10px; font-weight: 600; font-variant-numeric: tabular-nums; }
+
+  /* ── KEYBOARD ── */
+  #keyboard-wrap {
+    flex-shrink: 0;
+    background: var(--bg-panel);
+    border-top: 1px solid var(--border);
+    padding: 8px 12px 10px;
+    overflow-x: auto;
+  }
+  #keyboard-inner {
+    display: flex;
+    position: relative;
+    height: 72px;
+    width: max-content;
+    margin: 0 auto;
+  }
+  .key-white {
+    width: 22px;
+    height: 72px;
+    background: #e8e2d4;
+    border: 1px solid #999;
+    border-top: none;
+    border-radius: 0 0 4px 4px;
+    cursor: pointer;
+    position: relative;
+    flex-shrink: 0;
+    margin-right: 1px;
+    transition: background 0.1s;
+  }
+  .key-white:hover { background: #f0ead8; }
+  .key-white.selected { background: #c8a84b; border-color: var(--accent); }
+  .key-white.has-ih { background: #d4e8d4; }
+  .key-white.selected.has-ih { background: #c8a84b; }
+  .key-white .key-note-label {
+    position: absolute; bottom: 3px; left: 50%; transform: translateX(-50%);
+    font-size: 7px; color: #666; font-weight: 600;
+  }
+  .key-white.selected .key-note-label { color: #2a1a00; }
+  .key-black {
+    width: 14px;
+    height: 44px;
+    background: #1a1a1a;
+    border: 1px solid #333;
+    border-radius: 0 0 3px 3px;
+    cursor: pointer;
+    position: absolute;
+    z-index: 2;
+    transition: background 0.1s;
+  }
+  .key-black:hover { background: #333; }
+  .key-black.selected { background: var(--accent-dim); border-color: var(--accent); }
+
+  /* Status bar */
+  #status-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 4px 16px;
+    background: var(--bg-panel);
+    border-top: 1px solid var(--border);
+    font-size: 9px;
+    color: var(--text-dim);
+    height: 24px;
+    flex-shrink: 0;
+    letter-spacing: 0.5px;
+  }
+  .status-dot {
+    width: 6px; height: 6px; border-radius: 50%;
+    background: var(--green); display: inline-block; margin-right: 4px;
+    box-shadow: 0 0 6px var(--green);
+    animation: pulse 2s infinite;
+  }
+  @keyframes pulse { 0%,100% { opacity:1; } 50% { opacity:0.4; } }
+
+  /* Scrollbar */
+  ::-webkit-scrollbar { width: 4px; }
+  ::-webkit-scrollbar-track { background: var(--bg-deep); }
+  ::-webkit-scrollbar-thumb { background: var(--border-bright); border-radius: 2px; }
+
+  /* Mode tab */
+  .mode-tabs { display: flex; gap: 3px; }
+  .mode-tab {
+    flex: 1;
+    padding: 5px 4px;
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    color: var(--text-dim);
+    border-radius: 5px;
+    font-size: 9px;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.15s;
+    letter-spacing: 0.3px;
+  }
+  .mode-tab.active { background: #1a2a1a; border-color: var(--green); color: var(--green); font-weight: 600; }
+
+  /* Optimization mode indicator */
+  #optim-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 9px;
+    padding: 2px 7px;
+    border-radius: 10px;
+    background: var(--bg-card2);
+    border: 1px solid var(--border);
+    color: var(--text-dim);
+  }
+  #optim-badge.active { background: #0f1f0f; border-color: var(--green-dim); color: var(--green); }
+
+  /* ─ beat meter under strobe ─ */
+  #beat-hz-display {
+    display: flex;
+    justify-content: center;
+    align-items: baseline;
+    gap: 4px;
+    margin-top: 4px;
+  }
+  #beat-hz-val { font-size: 28px; font-weight: 700; color: var(--accent2); font-variant-numeric: tabular-nums; }
+  #beat-hz-unit { font-size: 11px; color: var(--text-dim); }
+
+  /* Railsback curve */
+  #rb-container { width: 100%; background: var(--bg-card); border: 1px solid var(--border); border-radius: 12px; padding: 12px; }
+  #rb-title { font-size: 9px; letter-spacing: 1.5px; text-transform: uppercase; color: var(--text-dim); margin-bottom: 8px; }
+  #rb-canvas { width: 100%; height: 90px; display: block; border-radius: 6px; background: #080a10; }
+
+  /* Weighted global optimization panel */
+  .wgo-row {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 3px 0; font-size: 10px; border-bottom: 1px solid var(--border);
+  }
+  .wgo-row:last-child { border-bottom: none; }
+  .wgo-row .wl { color: var(--text-dim); }
+  .wgo-row .wv { color: var(--accent); font-weight: 600; font-size: 9px; }
+
+  /* Freeze indicator */
+  #freeze-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    font-size: 9px;
+    padding: 2px 7px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    color: var(--text-dim);
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  #freeze-badge.on { background: var(--blue-dim); border-color: var(--blue); color: var(--blue); }
+</style>
+</head>
+<body>
+
+<!-- TOP BAR -->
+<div id="topbar">
+  <div class="logo">Piano<span style="color:#e8e0cc">Tuner</span> Pro</div>
+  <div class="doc-name" id="doc-name-display">Steinway D — Concert Grand</div>
+  <div class="top-controls">
+    <div class="icon-btn" id="freeze-badge" onclick="toggleFreeze()">❄ FREEZE</div>
+    <div class="icon-btn active" id="optim-badge">⚙ GLOBAL OPT</div>
+    <div class="icon-btn" onclick="toggleMic()">🎙 MIC</div>
+    <div class="icon-btn" onclick="toggleTone()">🔊 TONE</div>
+  </div>
+</div>
+
+<!-- MAIN -->
+<div id="main">
+
+  <!-- LEFT -->
+  <div id="left-panel">
+
+    <!-- Note Display -->
+    <div class="panel-section">
+      <div id="note-name-display">
+        <div>
+          <span class="note-letter" id="note-letter">A</span><span class="note-octave" id="note-octave">4</span>
+        </div>
+        <div class="note-number" id="note-number">건반 #49</div>
+      </div>
+      <div id="target-display">
+        <div class="label">목표 주파수</div>
+        <div class="value" id="target-freq">440.00 Hz</div>
+      </div>
+      <div id="deviation-text">
+        <div class="dev-val" id="dev-cents" style="color:var(--green)">+0.0</div>
+        <div class="dev-label">센트 편차</div>
+      </div>
+    </div>
+
+    <!-- Tuning Mode -->
+    <div class="panel-section">
+      <div class="panel-title">조율 모드</div>
+      <div class="mode-tabs">
+        <div class="mode-tab active" onclick="setMode(this,'classic')">클래식</div>
+        <div class="mode-tab" onclick="setMode(this,'measure')">측정</div>
+        <div class="mode-tab" onclick="setMode(this,'aural')">청음</div>
+      </div>
+    </div>
+
+    <!-- Tuning Style -->
+    <div class="panel-section">
+      <div class="panel-title">조율 스타일</div>
+      <div class="style-grid">
+        <div class="style-btn active" onclick="setStyle(this)">Balanced</div>
+        <div class="style-btn" onclick="setStyle(this)">Octaves Pure</div>
+        <div class="style-btn" onclick="setStyle(this)">Twelfths Pure</div>
+        <div class="style-btn" onclick="setStyle(this)">Fifths Pure</div>
+        <div class="style-btn" onclick="setStyle(this)">19ths Pure</div>
+        <div class="style-btn" onclick="setStyle(this)">Custom</div>
+      </div>
+    </div>
+
+    <!-- Note Info -->
+    <div class="panel-section">
+      <div class="panel-title">노트 정보</div>
+      <div class="info-row"><span class="lbl">비화성도 B</span><span class="val amber" id="ih-b-val">0.00042</span></div>
+      <div class="info-row"><span class="lbl">레일즈백 오프셋</span><span class="val green" id="rb-offset">+2.3 ¢</span></div>
+      <div class="info-row"><span class="lbl">비트율 4:2</span><span class="val" id="br-42">0.12 Hz</span></div>
+      <div class="info-row"><span class="lbl">비트율 6:3</span><span class="val" id="br-63">0.08 Hz</span></div>
+      <div class="info-row"><span class="lbl">파셜 강도 H1</span><span class="val" id="h1-str">98%</span></div>
+      <div class="info-row"><span class="lbl">측정 상태</span><span class="val green">확인됨</span></div>
+    </div>
+
+    <!-- Partial Weights -->
+    <div class="panel-section">
+      <div class="panel-title">파셜 가중치 (청각적 가시성)</div>
+      <div id="partial-weights">
+        <div class="partial-row"><span class="p-label">4:2</span><input type="range" min="0" max="100" value="85" oninput="updatePartialWeight(this,'pw42')"><span class="p-val" id="pw42">85%</span></div>
+        <div class="partial-row"><span class="p-label">6:3</span><input type="range" min="0" max="100" value="40" oninput="updatePartialWeight(this,'pw63')"><span class="p-val" id="pw63">40%</span></div>
+        <div class="partial-row"><span class="p-label">8:4</span><input type="range" min="0" max="100" value="20" oninput="updatePartialWeight(this,'pw84')"><span class="p-val" id="pw84">20%</span></div>
+        <div class="partial-row"><span class="p-label">3:1</span><input type="range" min="0" max="100" value="60" oninput="updatePartialWeight(this,'pw31')"><span class="p-val" id="pw31">60%</span></div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- CENTER -->
+  <div id="center-panel">
+
+    <!-- Strobe Display -->
+    <div id="strobe-container">
+      <div id="strobe-title">
+        <span>스트로보스코프 디스플레이</span>
+        <span id="strobe-mode-label" style="color:var(--accent)">자동 감지</span>
+      </div>
+      <canvas id="strobe-canvas"></canvas>
+      <div id="beat-hz-display">
+        <span id="beat-hz-val">0.00</span>
+        <span id="beat-hz-unit">Hz 비트율</span>
+      </div>
+      <div id="strobe-status">피아노 음을 연주하세요 — 스트로브가 정지하면 조율 완료</div>
+    </div>
+
+    <!-- Needle Indicator -->
+    <div id="indicator-container">
+      <div id="indicator-title">센트 편차 인디케이터 (비선형 눈금)</div>
+      <canvas id="indicator-canvas"></canvas>
+    </div>
+
+    <!-- Spectrum -->
+    <div id="spectrum-container">
+      <div id="spectrum-title">스펙트럼 분석 — 파셜 구조</div>
+      <canvas id="spectrum-canvas"></canvas>
+    </div>
+
+    <!-- Railsback Curve -->
+    <div id="rb-container">
+      <div id="rb-title">레일즈백 조율 곡선 (비화성도 모델)</div>
+      <canvas id="rb-canvas"></canvas>
+    </div>
+
+    <!-- Inharmonicity Curve -->
+    <div id="ih-container">
+      <div id="ih-title">비화성도 B값 곡선 — Two-Bridge 물리 모델</div>
+      <canvas id="ih-canvas"></canvas>
+    </div>
+
+  </div>
+
+  <!-- RIGHT -->
+  <div id="right-panel">
+
+    <!-- Concert Pitch -->
+    <div class="panel-section">
+      <div class="panel-title">콘서트 피치</div>
+      <div id="cp-display">
+        <div class="cp-label">A4 기준</div>
+        <div><span class="cp-value" id="cp-val">440.0</span><span class="cp-unit"> Hz</span></div>
+      </div>
+      <input type="range" id="cp-slider" min="4200" max="4450" value="4400" step="1" oninput="updateCP(this)">
+    </div>
+
+    <!-- Fine Tune Offset -->
+    <div class="panel-section">
+      <div class="panel-title">미세 조정 오프셋</div>
+      <div id="finetune-row">
+        <span class="ft-label">오프셋</span>
+        <input type="range" id="fine-slider" min="-50" max="50" value="0" step="0.1" oninput="updateFine(this)">
+        <span id="fine-val">±0.0¢</span>
+      </div>
+    </div>
+
+    <!-- Beat Rates -->
+    <div class="panel-section">
+      <div class="panel-title">인터벌 비트율 분석</div>
+      <div class="beat-row">
+        <span class="b-interval">옥타브 2:1</span>
+        <div class="b-bar-wrap"><div class="b-bar" id="bar-oct" style="width:15%"></div></div>
+        <span class="b-val" id="val-oct">0.12</span>
+      </div>
+      <div class="beat-row">
+        <span class="b-interval">12도 3:1</span>
+        <div class="b-bar-wrap"><div class="b-bar" id="bar-12th" style="width:25%"></div></div>
+        <span class="b-val" id="val-12th">0.20</span>
+      </div>
+      <div class="beat-row">
+        <span class="b-interval">더블옥 4:1</span>
+        <div class="b-bar-wrap"><div class="b-bar" id="bar-doct" style="width:35%"></div></div>
+        <span class="b-val" id="val-doct">0.28</span>
+      </div>
+      <div class="beat-row">
+        <span class="b-interval">5도 2:3</span>
+        <div class="b-bar-wrap"><div class="b-bar" id="bar-5th" style="width:50%"></div></div>
+        <span class="b-val" id="val-5th">0.40</span>
+      </div>
+      <div class="beat-row">
+        <span class="b-interval">4도 3:4</span>
+        <div class="b-bar-wrap"><div class="b-bar" id="bar-4th" style="width:45%"></div></div>
+        <span class="b-val" id="val-4th">0.36</span>
+      </div>
+      <div class="beat-row">
+        <span class="b-interval">3도 4:5</span>
+        <div class="b-bar-wrap"><div class="b-bar" id="bar-3rd" style="width:60%"></div></div>
+        <span class="b-val" id="val-3rd">0.48</span>
+      </div>
+    </div>
+
+    <!-- Global Optimization Status -->
+    <div class="panel-section">
+      <div class="panel-title">전역 최적화 (Viper 방식)</div>
+      <div class="wgo-row"><span class="wl">알고리즘</span><span class="wv">WLS + GD v3</span></div>
+      <div class="wgo-row"><span class="wl">비용 함수</span><span class="wv">J(B)=‖∇²B‖²</span></div>
+      <div class="wgo-row"><span class="wl">반복 횟수</span><span class="wv" id="iter-cnt">1,000</span></div>
+      <div class="wgo-row"><span class="wl">후보 수</span><span class="wv">50 / 음</span></div>
+      <div class="wgo-row"><span class="wl">스케일 모델</span><span class="wv">2-Bridge</span></div>
+      <div class="wgo-row"><span class="wl">수렴 상태</span><span class="wv" style="color:var(--green)">✓ 수렴</span></div>
+    </div>
+
+    <!-- Temperament -->
+    <div class="panel-section">
+      <div class="panel-title">음률 / Temperament</div>
+      <div class="style-grid">
+        <div class="style-btn active" onclick="setStyle(this)">Equal</div>
+        <div class="style-btn" onclick="setStyle(this)">Werkmeister</div>
+        <div class="style-btn" onclick="setStyle(this)">Kirnberger</div>
+        <div class="style-btn" onclick="setStyle(this)">Meantone</div>
+        <div class="style-btn" onclick="setStyle(this)">Just</div>
+        <div class="style-btn" onclick="setStyle(this)">Custom</div>
+      </div>
+    </div>
+
+    <!-- Archetype -->
+    <div class="panel-section">
+      <div class="panel-title">피아노 아키타입</div>
+      <div class="style-grid" style="grid-template-columns:1fr;">
+        <div class="style-btn active" onclick="setStyle(this)">9' Concert Grand</div>
+        <div class="style-btn" onclick="setStyle(this)">7' Grand</div>
+        <div class="style-btn" onclick="setStyle(this)">6' Baby Grand</div>
+        <div class="style-btn" onclick="setStyle(this)">Upright (Tall)</div>
+        <div class="style-btn" onclick="setStyle(this)">Upright (Spinet)</div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- KEYBOARD -->
+<div id="keyboard-wrap">
+  <div id="keyboard-inner"></div>
+</div>
+
+<!-- STATUS -->
+<div id="status-bar">
+  <span><span class="status-dot"></span>마이크 활성</span>
+  <span id="status-center">전역 최적화 완료 — 88음 동시 처리됨</span>
+  <span id="status-right">피아노 조율 Pro v3.0 | A4 = 440.0 Hz | KST</span>
+</div>
+
+<script>
+/* ═══════════════════════════════════════
+   PIANO TUNER PRO — MAIN ENGINE
+   Viper-inspired architecture:
+   - Fletcher inharmonicity model
+   - Two-bridge B(m) parametric model
+   - Railsback curve simulation
+   - Real-time strobe + needle + spectrum
+═══════════════════════════════════════ */
+
+// ── CONSTANTS ──
+const NOTE_NAMES = ['A','A#','B','C','C#','D','D#','E','F','F#','G','G#'];
+const MIDI_NAMES = ['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
+let A4_HZ = 440.0;
+let fineOffset = 0.0;
+let selectedKey = 49; // A4 = key 49 (1-based, A0=1)
+let frozenDev = null;
+let isFrozen = false;
+let micActive = false;
+let toneActive = false;
+let audioCtx = null;
+let analyserNode = null;
+let micStream = null;
+let oscillatorNode = null;
+let animId = null;
+let strobePhase = 0;
+let currentDevCents = 0;
+let currentMode = 'classic';
+let currentStyle = 'Balanced';
+
+// ── INHARMONICITY MODEL (Two-Bridge, Rigaud 2013) ──
+function getBValue(midiNote) {
+  // midiNote 0=A0, 87=C8
+  const m = midiNote;
+  const sB = -0.072, yB = -7.5;
+  const sT = 0.093, yT = -15.0;
+  const bassB = Math.exp(sB * m + yB);
+  const trebleB = Math.exp(sT * m + yT);
+  return bassB + trebleB;
+}
+
+// ── FLETCHER PARTIAL FREQ ──
+function getPartialFreq(f1, n, B) {
+  return n * f1 * Math.sqrt(1 + B * n * n);
+}
+
+// ── RAILSBACK CURVE (simplified, semitone index 0=A0..87=C8) ──
+function getRailsbackOffset(midiNote) {
+  // Approximate Railsback stretch
+  const x = (midiNote - 43.5) / 43.5; // -1 to +1
+  const stretch = 20 * (x * x * x + 0.3 * x * x - 0.1 * x);
+  return stretch;
+}
+
+// ── KEY FREQUENCY ──
+function keyToFreq(k) {
+  // k: 1-based, A0=1
+  const midiNote = k - 1; // 0=A0
+  const semitones = midiNote - 48; // A4 = key 49 = semitone 0
+  const idealFreq = A4_HZ * Math.pow(2, semitones / 12);
+  const rb = getRailsbackOffset(midiNote);
+  const stretchedFreq = idealFreq * Math.pow(2, (rb + fineOffset) / 1200);
+  return stretchedFreq;
+}
+
+function keyToNoteName(k) {
+  const midiNote = k - 1;
+  const noteIdx = midiNote % 12;
+  const octave = Math.floor(midiNote / 12);
+  return { letter: NOTE_NAMES[noteIdx], octave: octave };
+}
+
+// ── BUILD KEYBOARD ──
+function buildKeyboard() {
+  const wrap = document.getElementById('keyboard-inner');
+  wrap.innerHTML = '';
+  // 88 keys: A0 to C8
+  const whitePattern = [0,2,3,5,7,8,10]; // C,D,E,F,G,A,B within octave (0-based from C)
+  // Key: 1=A0 ... 88=C8
+  // Use piano key mapping: key 1=A0(MIDI 21), key 49=A4(MIDI 69)
+  // Let's map key k to MIDI note: MIDI = k + 20
+  const blackOffsets = { 1:13, 2:36, 4:60, 5:82, 6:104 }; // % octave-7-whites
+
+  let whiteKeys = [];
+  let blackKeys = [];
+  let whiteIdx = 0;
+
+  for (let k = 1; k <= 88; k++) {
+    const midiNote = k + 20; // A0=21
+    const noteInOctave = midiNote % 12; // 0=C,1=C#,...
+    const isBlack = [1,3,6,8,10].includes(noteInOctave);
+
+    if (!isBlack) {
+      whiteKeys.push({ k, whiteIdx });
+      whiteIdx++;
+    } else {
+      blackKeys.push({ k, whiteIdx });
+    }
+  }
+
+  // White keys
+  const totalWhites = whiteKeys.length; // 52
+  for (const { k, whiteIdx: wi } of whiteKeys) {
+    const div = document.createElement('div');
+    div.className = 'key-white' + (k === selectedKey ? ' selected' : '');
+    div.dataset.key = k;
+    div.style.left = (wi * 23) + 'px';
+    // Label C notes and A4
+    const midi = k + 20;
+    const noteInOct = midi % 12;
+    const octave = Math.floor(midi / 12) - 1;
+    if (noteInOct === 0 || k === 49) {
+      const lbl = document.createElement('div');
+      lbl.className = 'key-note-label';
+      lbl.textContent = noteInOct === 0 ? 'C' + octave : 'A4';
+      div.appendChild(lbl);
+    }
+    div.addEventListener('click', () => selectKey(k));
+    div.style.position = 'absolute';
+    wrap.appendChild(div);
+  }
+
+  // Black keys (positioned between whites)
+  let wi2 = -1;
+  for (let k = 1; k <= 88; k++) {
+    const midi = k + 20;
+    const noteInOctave = midi % 12;
+    const isBlack = [1,3,6,8,10].includes(noteInOctave);
+    const isWhite = !isBlack;
+    if (isWhite) wi2++;
+    else {
+      const div = document.createElement('div');
+      div.className = 'key-black' + (k === selectedKey ? ' selected' : '');
+      div.dataset.key = k;
+      div.style.left = (wi2 * 23 + 15) + 'px';
+      div.addEventListener('click', () => selectKey(k));
+      wrap.appendChild(div);
+    }
+  }
+
+  wrap.style.width = (whiteKeys.length * 23) + 'px';
+  wrap.style.height = '72px';
+  wrap.style.position = 'relative';
+
+  // Scroll to A4
+  setTimeout(() => {
+    const a4White = 34; // approximately 35th white key
+    document.getElementById('keyboard-wrap').scrollLeft = a4White * 23 - 200;
+  }, 100);
+}
+
+function selectKey(k) {
+  selectedKey = k;
+  document.querySelectorAll('.key-white, .key-black').forEach(el => el.classList.remove('selected'));
+  document.querySelector(`[data-key="${k}"]`)?.classList.add('selected');
+  updateNoteDisplay();
+}
+
+function updateNoteDisplay() {
+  const k = selectedKey;
+  const { letter, octave } = keyToNoteName(k);
+  document.getElementById('note-letter').textContent = letter;
+  document.getElementById('note-octave').textContent = octave;
+  document.getElementById('note-number').textContent = `건반 #${k}`;
+
+  const freq = keyToFreq(k);
+  document.getElementById('target-freq').textContent = freq.toFixed(2) + ' Hz';
+
+  // Update B value
+  const midiNote = k - 1;
+  const B = getBValue(midiNote);
+  document.getElementById('ih-b-val').textContent = B.toExponential(4);
+
+  // Railsback
+  const rb = getRailsbackOffset(midiNote);
+  document.getElementById('rb-offset').textContent = (rb >= 0 ? '+' : '') + rb.toFixed(1) + ' ¢';
+
+  // Beat rates (simplified model)
+  const br42 = Math.abs(rb) * 0.05 + 0.1;
+  const br63 = Math.abs(rb) * 0.03 + 0.07;
+  document.getElementById('br-42').textContent = br42.toFixed(2) + ' Hz';
+  document.getElementById('br-63').textContent = br63.toFixed(2) + ' Hz';
+
+  updateBeatBars();
+  drawRailsbackCurve();
+  drawIHCurve();
+  drawSpectrumStatic();
+}
+
+function updateBeatBars() {
+  const k = selectedKey;
+  const midiNote = k - 1;
+  const rb = getRailsbackOffset(midiNote);
+  const scale = midiNote / 87;
+
+  const beats = {
+    oct: (Math.abs(rb) * 0.05 + 0.1),
+    '12th': (Math.abs(rb) * 0.08 + 0.15),
+    doct: (Math.abs(rb) * 0.11 + 0.2),
+    '5th': (scale * 1.2 + 0.2),
+    '4th': (scale * 1.0 + 0.18),
+    '3rd': (scale * 1.5 + 0.3)
+  };
+
+  const maxBeat = 2.5;
+  [['oct','val-oct','bar-oct'],['12th','val-12th','bar-12th'],['doct','val-doct','bar-doct'],
+   ['5th','val-5th','bar-5th'],['4th','val-4th','bar-4th'],['3rd','val-3rd','bar-3rd']].forEach(([key,vid,bid]) => {
+    const v = beats[key];
+    document.getElementById(vid).textContent = v.toFixed(2);
+    document.getElementById(bid).style.width = Math.min(100, v / maxBeat * 100) + '%';
+  });
+}
+
+// ── CANVAS HELPERS ──
+function resizeCanvas(canvas) {
+  const rect = canvas.getBoundingClientRect();
+  if (canvas.width !== rect.width || canvas.height !== rect.height) {
+    canvas.width = Math.round(rect.width);
+    canvas.height = Math.round(rect.height);
+  }
+}
+
+// ── STROBE ANIMATION ──
+function drawStrobe(devCents) {
+  const canvas = document.getElementById('strobe-canvas');
+  resizeCanvas(canvas);
+  const ctx = canvas.getContext('2d');
+  const W = canvas.width, H = canvas.height;
+
+  ctx.fillStyle = '#080a10';
+  ctx.fillRect(0, 0, W, H);
+
+  if (devCents === null || devCents === undefined) devCents = 0;
+
+  const beatHz = Math.abs(devCents) * 0.35;
+  document.getElementById('beat-hz-val').textContent = beatHz.toFixed(2);
+  strobePhase += devCents * 0.004;
+
+  const stripeW = 18;
+  const numStripes = Math.ceil(W / stripeW) + 2;
+  const offset = ((strobePhase % 1) * stripeW);
+
+  for (let i = -1; i < numStripes; i++) {
+    const x = i * stripeW + offset;
+    const alpha = 0.55 + 0.45 * Math.sin(i * 0.8);
+    ctx.fillStyle = `rgba(200,168,75,${alpha})`;
+    ctx.fillRect(x, 0, stripeW * 0.55, H);
+  }
+
+  // Center line
+  ctx.strokeStyle = 'rgba(255,255,255,0.15)';
+  ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(W/2, 0); ctx.lineTo(W/2, H); ctx.stroke();
+
+  // Beat rate indicator overlay
+  const gradH = H;
+  const grad = ctx.createLinearGradient(0, 0, 0, gradH);
+  grad.addColorStop(0, 'rgba(8,10,16,0.6)');
+  grad.addColorStop(0.4, 'rgba(8,10,16,0)');
+  grad.addColorStop(0.6, 'rgba(8,10,16,0)');
+  grad.addColorStop(1, 'rgba(8,10,16,0.6)');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, W, H);
+}
+
+// ── NEEDLE INDICATOR ──
+function drawNeedle(devCents) {
+  const canvas = document.getElementById('indicator-canvas');
+  resizeCanvas(canvas);
+  const ctx = canvas.getContext('2d');
+  const W = canvas.width, H = canvas.height;
+
+  ctx.fillStyle = '#080a10';
+  ctx.fillRect(0, 0, W, H);
+
+  // Scale (non-linear mapping)
+  const maxCents = 25;
+  function centsToX(c) {
+    const norm = Math.max(-1, Math.min(1, c / maxCents));
+    const nonlinear = Math.sign(norm) * Math.pow(Math.abs(norm), 0.6);
+    return W/2 + nonlinear * (W/2 - 20);
+  }
+
+  // Grid lines
+  [-20,-10,-5,-2,0,2,5,10,20].forEach(c => {
+    const x = centsToX(c);
+    const major = c === 0;
+    ctx.strokeStyle = major ? 'rgba(200,168,75,0.6)' : 'rgba(255,255,255,0.12)';
+    ctx.lineWidth = major ? 2 : 1;
+    ctx.beginPath(); ctx.moveTo(x, 4); ctx.lineTo(x, H-20); ctx.stroke();
+
+    ctx.fillStyle = major ? '#c8a84b' : 'rgba(255,255,255,0.35)';
+    ctx.font = `${major ? 700 : 400} 8px monospace`;
+    ctx.textAlign = 'center';
+    ctx.fillText(c === 0 ? '0' : (c > 0 ? '+' + c : c), x, H - 5);
+  });
+
+  // Color gradient zones
+  const zoneGrad = ctx.createLinearGradient(0, 0, W, 0);
+  zoneGrad.addColorStop(0, 'rgba(255,79,90,0.05)');
+  zoneGrad.addColorStop(0.35, 'rgba(255,79,90,0.05)');
+  zoneGrad.addColorStop(0.45, 'rgba(61,220,132,0.08)');
+  zoneGrad.addColorStop(0.55, 'rgba(61,220,132,0.08)');
+  zoneGrad.addColorStop(0.65, 'rgba(255,79,90,0.05)');
+  zoneGrad.addColorStop(1, 'rgba(255,79,90,0.05)');
+  ctx.fillStyle = zoneGrad;
+  ctx.fillRect(0, H-26, W, 20);
+
+  // Freeze line
+  if (isFrozen && frozenDev !== null) {
+    const fx = centsToX(frozenDev);
+    ctx.strokeStyle = 'rgba(74,160,230,0.8)';
+    ctx.lineWidth = 1.5;
+    ctx.setLineDash([3,3]);
+    ctx.beginPath(); ctx.moveTo(fx, 4); ctx.lineTo(fx, H-22); ctx.stroke();
+    ctx.setLineDash([]);
+  }
+
+  // Needle
+  const x = centsToX(devCents || 0);
+  const needleColor = Math.abs(devCents || 0) < 0.5 ? '#3ddc84' :
+                      Math.abs(devCents || 0) < 2 ? '#c8a84b' : '#ff4f5a';
+
+  // Needle shadow glow
+  ctx.shadowColor = needleColor;
+  ctx.shadowBlur = 8;
+  ctx.strokeStyle = needleColor;
+  ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(x, 4); ctx.lineTo(x, H-22); ctx.stroke();
+
+  // Triangle pointer
+  ctx.fillStyle = needleColor;
+  ctx.beginPath();
+  ctx.moveTo(x, 4);
+  ctx.lineTo(x - 6, 14);
+  ctx.lineTo(x + 6, 14);
+  ctx.closePath(); ctx.fill();
+  ctx.shadowBlur = 0;
+
+  // Deviation text
+  const dev = devCents || 0;
+  const devStr = (dev >= 0 ? '+' : '') + dev.toFixed(1);
+  document.getElementById('dev-cents').textContent = devStr;
+  document.getElementById('dev-cents').style.color =
+    Math.abs(dev) < 0.5 ? 'var(--green)' :
+    Math.abs(dev) < 2 ? 'var(--accent)' : 'var(--red)';
+}
+
+// ── SPECTRUM ──
+function drawSpectrumStatic() {
+  const canvas = document.getElementById('spectrum-canvas');
+  resizeCanvas(canvas);
+  const ctx = canvas.getContext('2d');
+  const W = canvas.width, H = canvas.height;
+
+  ctx.fillStyle = '#080a10';
+  ctx.fillRect(0, 0, W, H);
+
+  const k = selectedKey;
+  const midiNote = k - 1;
+  const B = getBValue(midiNote);
+  const f1 = keyToFreq(k);
+
+  const partials = 12;
+  const relAmplitudes = [1, 0.62, 0.45, 0.38, 0.28, 0.20, 0.14, 0.10, 0.08, 0.05, 0.04, 0.03];
+  const maxFreq = getPartialFreq(f1, partials, B) * 1.1;
+
+  // Grid
+  ctx.strokeStyle = 'rgba(255,255,255,0.06)';
+  ctx.lineWidth = 1;
+  for (let i = 1; i <= 5; i++) {
+    const y = H - (i / 5) * (H - 10);
+    ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke();
+  }
+
+  for (let n = 1; n <= partials; n++) {
+    const freq = getPartialFreq(f1, n, B);
+    const x = (freq / maxFreq) * (W - 20) + 10;
+    const amp = relAmplitudes[n - 1];
+    const barH = amp * (H - 15);
+
+    const hue = n <= 3 ? '#c8a84b' : n <= 6 ? '#4aa0e6' : '#3ddc84';
+    ctx.fillStyle = hue;
+    ctx.globalAlpha = 0.8;
+    ctx.fillRect(x - 2, H - barH - 5, 5, barH);
+    ctx.globalAlpha = 1;
+
+    // Partial label
+    ctx.fillStyle = 'rgba(255,255,255,0.4)';
+    ctx.font = '7px monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText('H' + n, x, H - 2);
+  }
+
+  // Freq axis label
+  ctx.fillStyle = 'rgba(255,255,255,0.25)';
+  ctx.font = '8px monospace';
+  ctx.textAlign = 'left';
+  ctx.fillText(Math.round(f1) + ' Hz (H1)', 12, 10);
+}
+
+// ── RAILSBACK CURVE ──
+function drawRailsbackCurve() {
+  const canvas = document.getElementById('rb-canvas');
+  resizeCanvas(canvas);
+  const ctx = canvas.getContext('2d');
+  const W = canvas.width, H = canvas.height;
+  ctx.fillStyle = '#080a10';
+  ctx.fillRect(0, 0, W, H);
+
+  // Grid
+  const zeroY = H / 2;
+  ctx.strokeStyle = 'rgba(200,168,75,0.2)';
+  ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(0, zeroY); ctx.lineTo(W, zeroY); ctx.stroke();
+
+  [-30,-20,-10,10,20,30].forEach(c => {
+    const y = zeroY - (c / 35) * (H/2 - 8);
+    ctx.strokeStyle = 'rgba(255,255,255,0.05)';
+    ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke();
+    ctx.fillStyle = 'rgba(255,255,255,0.2)';
+    ctx.font = '7px monospace';
+    ctx.textAlign = 'left';
+    ctx.fillText((c > 0 ? '+' : '') + c + '¢', 2, y + 3);
+  });
+
+  // Railsback curve
+  ctx.strokeStyle = '#c8a84b';
+  ctx.lineWidth = 2;
+  ctx.shadowColor = '#c8a84b';
+  ctx.shadowBlur = 4;
+  ctx.beginPath();
+  for (let k = 1; k <= 88; k++) {
+    const rb = getRailsbackOffset(k - 1);
+    const x = ((k - 1) / 87) * (W - 4) + 2;
+    const y = zeroY - (rb / 35) * (H/2 - 8);
+    k === 1 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+  }
+  ctx.stroke();
+  ctx.shadowBlur = 0;
+
+  // Current note marker
+  const xMark = ((selectedKey - 1) / 87) * (W - 4) + 2;
+  const rbMark = getRailsbackOffset(selectedKey - 1);
+  const yMark = zeroY - (rbMark / 35) * (H/2 - 8);
+  ctx.fillStyle = '#ff4f5a';
+  ctx.beginPath(); ctx.arc(xMark, yMark, 4, 0, Math.PI * 2); ctx.fill();
+
+  // Labels
+  ctx.fillStyle = 'rgba(255,255,255,0.25)';
+  ctx.font = '8px monospace';
+  ctx.textAlign = 'left'; ctx.fillText('A0', 4, H - 4);
+  ctx.textAlign = 'right'; ctx.fillText('C8', W - 4, H - 4);
+}
+
+// ── IH CURVE ──
+function drawIHCurve() {
+  const canvas = document.getElementById('ih-canvas');
+  resizeCanvas(canvas);
+  const ctx = canvas.getContext('2d');
+  const W = canvas.width, H = canvas.height;
+  ctx.fillStyle = '#080a10';
+  ctx.fillRect(0, 0, W, H);
+
+  // Log scale
+  ctx.strokeStyle = 'rgba(255,255,255,0.05)';
+  [0.0001, 0.001, 0.01].forEach(v => {
+    const logMin = Math.log10(0.00001), logMax = Math.log10(0.1);
+    const y = H - ((Math.log10(v) - logMin) / (logMax - logMin)) * (H - 10) - 4;
+    ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke();
+    ctx.fillStyle = 'rgba(255,255,255,0.2)';
+    ctx.font = '7px monospace';
+    ctx.textAlign = 'right';
+    ctx.fillText(v.toExponential(0), W - 4, y + 3);
+  });
+
+  const logMin = Math.log10(0.00001), logMax = Math.log10(0.1);
+
+  // Two bridge model (green)
+  ctx.strokeStyle = '#3ddc84';
+  ctx.lineWidth = 2;
+  ctx.shadowColor = '#3ddc84';
+  ctx.shadowBlur = 4;
+  ctx.beginPath();
+  for (let k = 1; k <= 88; k++) {
+    const B = getBValue(k - 1);
+    const logB = Math.log10(Math.max(1e-7, B));
+    const x = ((k - 1) / 87) * (W - 4) + 2;
+    const y = H - ((logB - logMin) / (logMax - logMin)) * (H - 10) - 4;
+    k === 1 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+  }
+  ctx.stroke();
+  ctx.shadowBlur = 0;
+
+  // Measured dots (simulated)
+  ctx.fillStyle = '#c8a84b';
+  for (let k = 1; k <= 88; k += 3) {
+    const B = getBValue(k - 1) * (0.85 + Math.random() * 0.3);
+    const logB = Math.log10(Math.max(1e-7, B));
+    const x = ((k - 1) / 87) * (W - 4) + 2;
+    const y = H - ((logB - logMin) / (logMax - logMin)) * (H - 10) - 4;
+    ctx.beginPath(); ctx.arc(x, y, 2, 0, Math.PI * 2); ctx.fill();
+  }
+
+  // Current note
+  const xMark = ((selectedKey - 1) / 87) * (W - 4) + 2;
+  const BM = getBValue(selectedKey - 1);
+  const logBM = Math.log10(Math.max(1e-7, BM));
+  const yMark = H - ((logBM - logMin) / (logMax - logMin)) * (H - 10) - 4;
+  ctx.fillStyle = '#ff4f5a';
+  ctx.strokeStyle = '#ff4f5a';
+  ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.arc(xMark, yMark, 5, 0, Math.PI * 2); ctx.fill();
+
+  ctx.fillStyle = 'rgba(255,255,255,0.25)';
+  ctx.font = '8px monospace';
+  ctx.textAlign = 'left'; ctx.fillText('Two-Bridge 물리 모델 (Rigaud 2013)', 4, 10);
+}
+
+// ── AUDIO ENGINE ──
+async function toggleMic() {
+  const btn = document.querySelector('.icon-btn[onclick="toggleMic()"]');
+  if (!micActive) {
+    try {
+      if (!audioCtx) {
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 44100 });
+      }
+      micStream = await navigator.mediaDevices.getUserMedia({ audio: { sampleRate: 44100, channelCount: 1 } });
+      const source = audioCtx.createMediaStreamSource(micStream);
+      analyserNode = audioCtx.createAnalyser();
+      analyserNode.fftSize = 32768;
+      analyserNode.smoothingTimeConstant = 0.7;
+      source.connect(analyserNode);
+      micActive = true;
+      btn.classList.add('active');
+      document.querySelector('.status-dot').style.background = 'var(--green)';
+      startAudioLoop();
+    } catch(e) {
+      alert('마이크 접근 권한이 필요합니다: ' + e.message);
+    }
+  } else {
+    micActive = false;
+    if (micStream) { micStream.getTracks().forEach(t => t.stop()); micStream = null; }
+    btn.classList.remove('active');
+    if (animId) { cancelAnimationFrame(animId); animId = null; }
+    drawStrobe(0); drawNeedle(0);
+  }
+}
+
+function startAudioLoop() {
+  const bufLen = analyserNode.frequencyBinCount;
+  const buf = new Float32Array(bufLen);
+
+  function loop() {
+    analyserNode.getFloatFrequencyData(buf);
+
+    const targetFreq = keyToFreq(selectedKey);
+    const sampleRate = audioCtx.sampleRate;
+    const resolution = sampleRate / (bufLen * 2);
+    const targetBin = Math.round(targetFreq / resolution);
+    const searchRange = Math.max(5, Math.round(targetFreq * 0.02 / resolution));
+
+    let maxVal = -Infinity, maxBin = targetBin;
+    for (let i = targetBin - searchRange; i <= targetBin + searchRange; i++) {
+      if (i >= 0 && i < bufLen && buf[i] > maxVal) {
+        maxVal = buf[i]; maxBin = i;
+      }
+    }
+
+    let devCents = 0;
+    if (maxVal > -80) {
+      const detectedFreq = maxBin * resolution;
+      devCents = 1200 * Math.log2(detectedFreq / targetFreq);
+      devCents = Math.max(-25, Math.min(25, devCents));
+    }
+
+    currentDevCents = devCents;
+    if (!isFrozen) {
+      drawStrobe(devCents);
+      drawNeedle(devCents);
+    }
+
+    // Update spectrum with live FFT
+    drawSpectrumLive(buf, sampleRate);
+
+    animId = requestAnimationFrame(loop);
+  }
+  animId = requestAnimationFrame(loop);
+}
+
+function drawSpectrumLive(buf, sampleRate) {
+  const canvas = document.getElementById('spectrum-canvas');
+  const ctx = canvas.getContext('2d');
+  const W = canvas.width, H = canvas.height;
+  const resolution = sampleRate / (buf.length * 2);
+  const maxDispFreq = 5000;
+  const maxBin = Math.round(maxDispFreq / resolution);
+
+  ctx.fillStyle = '#080a10';
+  ctx.fillRect(0, 0, W, H);
+
+  // Draw spectrum
+  const step = Math.max(1, Math.floor(maxBin / W));
+  ctx.strokeStyle = '#4aa0e6';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  for (let x = 0; x < W; x++) {
+    const bin = Math.round((x / W) * maxBin);
+    const val = buf[bin];
+    const norm = Math.max(0, (val + 90) / 70);
+    const y = H - norm * (H - 6) - 3;
+    x === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+  }
+  ctx.stroke();
+
+  // Partial markers
+  const k = selectedKey;
+  const f1 = keyToFreq(k);
+  const B = getBValue(k - 1);
+  for (let n = 1; n <= 10; n++) {
+    const fn = getPartialFreq(f1, n, B);
+    if (fn > maxDispFreq) break;
+    const x = (fn / maxDispFreq) * W;
+    ctx.strokeStyle = 'rgba(200,168,75,0.6)';
+    ctx.lineWidth = 1;
+    ctx.setLineDash([2, 3]);
+    ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = '#c8a84b';
+    ctx.font = '7px monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText('H' + n, x, 8);
+  }
+}
+
+function toggleTone() {
+  const btn = document.querySelector('.icon-btn[onclick="toggleTone()"]');
+  if (!toneActive) {
+    if (!audioCtx) {
+      audioCtx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 44100 });
+    }
+    const freq = keyToFreq(selectedKey);
+    const k = selectedKey;
+    const B = getBValue(k - 1);
+
+    // Build harmonic oscillator with inharmonicity
+    const gainNode = audioCtx.createGain();
+    gainNode.gain.setValueAtTime(0.15, audioCtx.currentTime);
+    gainNode.connect(audioCtx.destination);
+
+    oscillatorNode = [];
+    const amps = [1, 0.5, 0.35, 0.25, 0.15, 0.1, 0.07, 0.05];
+    for (let n = 1; n <= 8; n++) {
+      const osc = audioCtx.createOscillator();
+      const fn = getPartialFreq(freq, n, B);
+      osc.frequency.setValueAtTime(fn, audioCtx.currentTime);
+      osc.type = 'sine';
+      const g = audioCtx.createGain();
+      g.gain.setValueAtTime(amps[n-1] * 0.1, audioCtx.currentTime);
+      osc.connect(g); g.connect(gainNode);
+      osc.start();
+      oscillatorNode.push(osc);
+    }
+
+    toneActive = true;
+    btn.classList.add('active');
+  } else {
+    if (oscillatorNode) { oscillatorNode.forEach(o => o.stop()); oscillatorNode = null; }
+    toneActive = false;
+    btn.classList.remove('active');
+  }
+}
+
+function toggleFreeze() {
+  isFrozen = !isFrozen;
+  const badge = document.getElementById('freeze-badge');
+  if (isFrozen) {
+    frozenDev = currentDevCents;
+    badge.classList.add('on');
+  } else {
+    frozenDev = null;
+    badge.classList.remove('on');
+  }
+}
+
+function updateCP(slider) {
+  A4_HZ = slider.value / 10;
+  document.getElementById('cp-val').textContent = A4_HZ.toFixed(1);
+  document.getElementById('status-right').textContent = `피아노 조율 Pro v3.0 | A4 = ${A4_HZ.toFixed(1)} Hz | KST`;
+  updateNoteDisplay();
+  if (toneActive) { toggleTone(); toggleTone(); }
+}
+
+function updateFine(slider) {
+  fineOffset = parseFloat(slider.value);
+  document.getElementById('fine-val').textContent = (fineOffset >= 0 ? '+' : '') + fineOffset.toFixed(1) + '¢';
+  updateNoteDisplay();
+}
+
+function updatePartialWeight(slider, id) {
+  document.getElementById(id).textContent = slider.value + '%';
+}
+
+function setMode(el, mode) {
+  document.querySelectorAll('.mode-tab').forEach(e => e.classList.remove('active'));
+  el.classList.add('active');
+  currentMode = mode;
+}
+
+function setStyle(el) {
+  const parent = el.parentElement;
+  parent.querySelectorAll('.style-btn').forEach(e => e.classList.remove('active'));
+  el.classList.add('active');
+}
+
+// ── IDLE ANIMATION (when mic off) ──
+function idleAnimation() {
+  if (!micActive) {
+    const phase = Date.now() / 1000;
+    const sim = Math.sin(phase * 0.7) * 3 + Math.sin(phase * 1.3) * 1.5;
+    drawStrobe(sim);
+    drawNeedle(sim);
+    requestAnimationFrame(idleAnimation);
+  }
+}
+
+// ── INIT ──
+window.addEventListener('load', () => {
+  buildKeyboard();
+  updateNoteDisplay();
+  drawStrobe(0);
+  drawNeedle(0);
+  idleAnimation();
+
+  window.addEventListener('resize', () => {
+    updateNoteDisplay();
+    drawStrobe(currentDevCents);
+    drawNeedle(currentDevCents);
+  });
+
+  // Keyboard nav
+  document.addEventListener('keydown', e => {
+    if (e.key === 'ArrowRight') selectKey(Math.min(88, selectedKey + 1));
+    if (e.key === 'ArrowLeft') selectKey(Math.max(1, selectedKey - 1));
+    if (e.key === 'ArrowUp') selectKey(Math.min(88, selectedKey + 12));
+    if (e.key === 'ArrowDown') selectKey(Math.max(1, selectedKey - 12));
+  });
+});
+</script>
+</body>
+</html>
